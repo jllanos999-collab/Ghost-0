@@ -19,23 +19,18 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
+    - name: Configurar Gradle
+      uses: gradle/actions/setup-gradle@v4
+      with:
+        gradle-version: '8.7'
+
     - name: Extraer ZIP y compilar APK
       run: |
         ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
-        if [ -z "$ZIP_FILE" ]; then
-          echo "ERROR: No se encontró archivo .zip en la raíz del repositorio."
-          exit 1
-        fi
         mkdir -p proyecto_limpio
         unzip -o "$ZIP_FILE" -d proyecto_limpio
 
         APP_DIR=$(find proyecto_limpio -type d -name "app" | head -n 1)
-        if [ -z "$APP_DIR" ]; then
-          echo "ERROR: No se encontró la carpeta 'app' dentro del ZIP."
-          find proyecto_limpio
-          exit 1
-        fi
-
         ROOT_DIR=$(dirname "$APP_DIR")
         cd "$ROOT_DIR"
         echo "Compilando en: $(pwd)"
@@ -60,14 +55,7 @@ jobs:
         EOF
         rm -f settings.gradle
 
-        if [ ! -f "./gradlew" ]; then
-          wget -q https://gradle.org -O /tmp/gradle.zip
-          unzip -q /tmp/gradle.zip -d /tmp/
-          /tmp/gradle-8.7/bin/gradle wrapper
-        fi
-
-        chmod +x gradlew
-        ./gradlew :app:assembleDebug
+        gradle :app:assembleDebug
 
     - name: Subir APK listo
       uses: actions/upload-artifact@v4
