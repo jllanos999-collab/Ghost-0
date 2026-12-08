@@ -19,28 +19,61 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
-    - name: Extraer ZIP limpio y compilar APK
+    - name: Configurar Android SDK
+      uses: android-actions/setup-android@v3
+
+    - name: Extraer ZIP, reparar estructura Gradle y compilar APK
       run: |
         ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
         if [ -z "$ZIP_FILE" ]; then
-          echo "ERROR: Sube el archivo .zip original a la raíz del repositorio."
+          echo "ERROR: Sube el archivo .zip a la raíz del repositorio."
           exit 1
         fi
         mkdir -p proyecto_limpio
         unzip -o "$ZIP_FILE" -d proyecto_limpio
-        
-        GRADLEW_PATH=$(find proyecto_limpio -name "gradlew" | head -n 1)
-        if [ -z "$GRADLEW_PATH" ]; then
-          echo "No venía gradlew en el ZIP, instalando Gradle automáticamente..."
-          sudo apt-get update && sudo apt-get install -y gradle
-          BUILD_FILE=$(find proyecto_limpio -name "settings.gradle*" | head -n 1)
-          cd "$(dirname "$BUILD_FILE")"
-          gradle assembleDebug
-        else
-          cd "$(dirname "$GRADLEW_PATH")"
-          chmod +x gradlew
-          ./gradlew assembleDebug
+
+        # Buscar la carpeta donde está la carpeta 'app'
+        APP_DIR=$(find proyecto_limpio -type d -name "app" | head -n 1)
+        if [ -z "$APP_DIR" ]; then
+          echo "ERROR: No se encontró la carpeta 'app' dentro del ZIP."
+          find proyecto_limpio
+          exit 1
         fi
+
+        ROOT_DIR=$(dirname "$APP_DIR")
+        cd "$ROOT_DIR"
+        echo "Proyecto encontrado en: $(pwd)"
+
+        # Asegurar que settings.gradle.kts incluya ':app' y los repositorios de Google
+        cat << 'EOF' > settings.gradle.kts
+        pluginManagement {
+            repositories {
+                google()
+                mavenCentral()
+                gradlePluginPortal()
+            }
+        }
+        dependencyResolutionManagement {
+            repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+            repositories {
+                google()
+                mavenCentral()
+            }
+        }
+        rootProject.name = "GhostDropship"
+        include(":app")
+        EOF
+        rm -f settings.gradle
+
+        # Instalar Gradle 8.7 si no existe gradlew
+        if [ ! -f "./gradlew" ]; then
+          wget -q https://gradle.org -O /tmp/gradle.zip
+          unzip -q /tmp/gradle.zip -d /tmp/
+          /tmp/gradle-8.7/bin/gradle wrapper
+        fi
+
+        chmod +x gradlew
+        ./gradlew :app:assembleDebug
 
     - name: Subir APK listo
       uses: actions/upload-artifact@v4
