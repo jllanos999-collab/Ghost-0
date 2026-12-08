@@ -19,20 +19,16 @@ jobs:
         java-version: '17'
         distribution: 'temurin'
 
-    - name: Configurar Android SDK
-      uses: android-actions/setup-android@v3
-
-    - name: Extraer ZIP, reparar estructura Gradle y compilar APK
+    - name: Extraer ZIP y compilar APK
       run: |
         ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
         if [ -z "$ZIP_FILE" ]; then
-          echo "ERROR: Sube el archivo .zip a la raíz del repositorio."
+          echo "ERROR: No se encontró archivo .zip en la raíz del repositorio."
           exit 1
         fi
         mkdir -p proyecto_limpio
         unzip -o "$ZIP_FILE" -d proyecto_limpio
 
-        # Buscar la carpeta donde está la carpeta 'app'
         APP_DIR=$(find proyecto_limpio -type d -name "app" | head -n 1)
         if [ -z "$APP_DIR" ]; then
           echo "ERROR: No se encontró la carpeta 'app' dentro del ZIP."
@@ -42,9 +38,8 @@ jobs:
 
         ROOT_DIR=$(dirname "$APP_DIR")
         cd "$ROOT_DIR"
-        echo "Proyecto encontrado en: $(pwd)"
+        echo "Compilando en: $(pwd)"
 
-        # Asegurar que settings.gradle.kts incluya ':app' y los repositorios de Google
         cat << 'EOF' > settings.gradle.kts
         pluginManagement {
             repositories {
@@ -65,7 +60,6 @@ jobs:
         EOF
         rm -f settings.gradle
 
-        # Instalar Gradle 8.7 si no existe gradlew
         if [ ! -f "./gradlew" ]; then
           wget -q https://gradle.org -O /tmp/gradle.zip
           unzip -q /tmp/gradle.zip -d /tmp/
